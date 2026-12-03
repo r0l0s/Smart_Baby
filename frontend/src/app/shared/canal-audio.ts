@@ -62,6 +62,8 @@ export class CanalAudio {
     for (const b of bytes) suma += ((b - 128) / 128) ** 2;
     this.nivel = Math.min(1, Math.sqrt(suma / bytes.length) * 4 * VOLUMEN_ESCUCHA);
     if (this.hablando) return; // mientras hablas no se reproduce (evita eco)
+    // Safari puede dejar el audio "interrumpido" (por ejemplo, después de usar el micrófono): se reactiva.
+    if (this.ctx.state !== 'running') this.ctx.resume().catch(() => {});
 
     const paso = this.ctx.sampleRate / FRECUENCIA;
     const largo = Math.floor(bytes.length * paso);
