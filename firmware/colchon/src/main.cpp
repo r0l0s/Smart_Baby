@@ -251,16 +251,24 @@ static void ejecutarSerie(String linea) {
   else Serial.println("Comando desconocido. Escribe \"ayuda\".");
 }
 
+// Un comando termina con Enter, o cuando dejan de llegar letras por medio segundo
+// (algunos monitores serie envían el texto sin Enter: "Line ending: None").
 static void leerSerie() {
   static String linea;
+  static unsigned long ultimaLetra = 0;
   while (Serial.available()) {
     char c = Serial.read();
+    ultimaLetra = millis();
     if (c == '\n' || c == '\r') {
       ejecutarSerie(linea);
       linea = "";
     } else if (linea.length() < 40) {
       linea += c;
     }
+  }
+  if (linea.length() && millis() - ultimaLetra > 500) {
+    ejecutarSerie(linea);
+    linea = "";
   }
 }
 
