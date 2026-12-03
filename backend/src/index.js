@@ -15,6 +15,7 @@ import { requiereSesion } from './middleware/auth.js';
 import { iniciarConsultaPeriodica } from './services/cuna.js';
 import { iniciarHorarios } from './services/horarioMatriz.js';
 import { iniciarRecordatorios } from './services/comidas.js';
+import { iniciarCanalAudio } from './audio/canal.js';
 
 if (!config.jwtSecret) {
   console.error('[api] Falta JWT_SECRET en backend/.env — no se puede iniciar sesión sin él');
@@ -44,9 +45,10 @@ iniciarHorarios(); // matriz: enciende y apaga según su horario diario
 iniciarRecordatorios(); // biberón: recordatorios de los tiempos de comida
 prepararStorage().catch((err) => console.error('[supabase]', err.message));
 
-app.listen(config.port, '0.0.0.0', () => {
+const servidorHttp = app.listen(config.port, '0.0.0.0', () => {
   console.log(`[api] Backend escuchando en http://0.0.0.0:${config.port}`);
 });
+iniciarCanalAudio(servidorHttp); // HU-CUN-10: audio con la cuna por WebSocket
 
 for (const senal of ['SIGINT', 'SIGTERM']) {
   process.once(senal, () => {

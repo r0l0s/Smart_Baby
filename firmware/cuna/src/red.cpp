@@ -35,6 +35,10 @@ static bool estabaConectado = false;
 
 static void (*funcionComando)(const uint8_t *, unsigned int) = nullptr;
 static void (*funcionConectar)() = nullptr;
+static void (*funcionAudio)(const uint8_t *, unsigned int) = nullptr;
+static const char *const TOPICO_AUDIO = "dispositivos/" CODIGO "/audio/bajada";
+
+void redAlRecibirAudio(void (*alAudio)(const uint8_t *, unsigned int)) { funcionAudio = alAudio; }
 
 // Compara nombres de red sin fijarse en espacios, mayúsculas ni el apóstrofo "curvo" (’) del iPhone.
 static String normalizar(String s) {
@@ -45,6 +49,10 @@ static String normalizar(String s) {
 }
 
 static void alRecibir(char *topico, uint8_t *datos, unsigned int largo) {
+  if (strcmp(topico, TOPICO_AUDIO) == 0) {
+    if (funcionAudio) funcionAudio(datos, largo);
+    return;
+  }
   if (funcionComando) funcionComando(datos, largo);
 }
 
@@ -166,7 +174,11 @@ static void alConectarBroker(IPAddress ip) {
   fallosBroker = 0;
   buscandoEnRed = false;
   memoria.putString(claveMemoria().c_str(), ip.toString());
+  // Envía cada mensaje de inmediato (sin esto, TCP agrupa los mensajes pequeños y el audio
+  // sale a tirones: solo unos 2 mensajes por segundo).
+  tcp.setNoDelay(true);
   mqtt.subscribe(TOPICO_COMANDOS, 1);
+  mqtt.subscribe(TOPICO_AUDIO, 0);
   Serial.printf("[mqtt] CONECTADA al broker %s:%d como \"%s\"\n", ip.toString().c_str(), MQTT_PUERTO, CODIGO);
   estabaConectado = true;
   if (funcionConectar) funcionConectar();
@@ -278,4 +290,11 @@ bool redPublicar(const char *subtopico, const char *json, bool retenido) {
   char topico[64];
   snprintf(topico, sizeof(topico), "dispositivos/%s/%s", CODIGO, subtopico);
   return mqtt.publish(topico, (const uint8_t *)json, strlen(json), retenido);
+}
+
+bool redPublicarBinario(const char *subtopico, const uint8_t *datos, unsigned int largo) {
+  if (!mqtt.connected()) return false;
+  char topico[64];
+  snprintf(topico, sizeof(topico), "dispositivos/%s/%s", CODIGO, subtopico);
+  return mqtt.publish(topico, datos, largo, false);
 }

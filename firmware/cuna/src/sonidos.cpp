@@ -117,6 +117,46 @@ static float muestra(int sonido) {
   }
 }
 
+// ---------- Voz que llega de la plataforma (comunicación, HU-CUN-10) ----------
+// Cola circular de muestras a 8000 Hz. La llena el loop() (MQTT) y la vacía la tarea de audio.
+static const int VOZ_TAMANO = 8192;        // ~1 s de audio
+static const int VOZ_COLCHON = 1200;       // espera ~150 ms de audio antes de empezar (absorbe retrasos de red)
+static uint8_t voz[VOZ_TAMANO];
+static volatile int vozEntrada = 0, vozSalida = 0;
+static bool vozEsperando = true;
+static float vozAnterior = 0, vozActual = 0;
+
+static int vozDisponible() { return (vozEntrada - vozSalida + VOZ_TAMANO) % VOZ_TAMANO; }
+
+void sonidosVozAgregar(const uint8_t *datos, unsigned int largo) {
+  for (unsigned int i = 0; i < largo; i++) {
+    int siguiente = (vozEntrada + 1) % VOZ_TAMANO;
+    if (siguiente == vozSalida) return; // cola llena: se descarta el resto
+    voz[vozEntrada] = datos[i];
+    vozEntrada = siguiente;
+  }
+}
+
+// Una muestra de voz para el DAC (16 000 Hz): cada muestra de 8000 Hz se usa dos veces, interpolando.
+static float muestraVoz() {
+  if (vozEsperando) {
+    if (vozDisponible() < VOZ_COLCHON) return 0;
+    vozEsperando = false;
+  }
+  if ((t & 1) == 0) {
+    if (vozDisponible() == 0) { // se acabó la voz: silencio hasta juntar otro colchón
+      vozEsperando = true;
+      vozAnterior = vozActual = 0;
+      return 0;
+    }
+    vozAnterior = vozActual;
+    vozActual = (voz[vozSalida] - 128) / 128.0f;
+    vozSalida = (vozSalida + 1) % VOZ_TAMANO;
+    return (vozAnterior + vozActual) / 2;
+  }
+  return vozActual;
+}
+
 static void tareaAudio(void *) {
   static uint8_t bloque[512];
   while (true) {
@@ -135,6 +175,7 @@ static void tareaAudio(void *) {
         ganancia += 1.0f / (0.05f * FS);
       }
       float s = actual >= 0 ? muestra(actual) * ganancia * SONIDO_VOLUMEN : 0;
+      s += muestraVoz() * VOZ_VOLUMEN; // voz de la plataforma (solo hay mientras la comunicación está activa)
       if (s > 1) s = 1;
       if (s < -1) s = -1;
       bloque[i] = (uint8_t)(128 + s * 127); // el DAC va de 0 a 255; 128 = silencio

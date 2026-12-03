@@ -15,6 +15,7 @@ import { registrarManejador } from '../mqtt/handlers.js';
 import { guardarEvento, iniciarMonitoreo, finalizarMonitoreo, monitoreoActivo } from './registro.js';
 import { formatearNotificacion, notificarAmbiente } from '../telegram/notificar.js';
 import { TIPOS } from './dispositivos.js';
+import { cerrarCanal } from '../audio/canal.js';
 
 const ESPERA_DATOS_FINALES_MS = 3000;
 
@@ -236,6 +237,7 @@ export async function cambiarComunicacion(dispositivo, usuario, estadoActual, ac
   if (!estado) {
     throw Object.assign(new Error('La cuna no confirmó la comunicación. Revisa que esté encendida.'), { status: 504 });
   }
+  if (!activo) cerrarCanal(dispositivo.codigo); // CA2: al finalizar, el canal de audio se cierra
   await guardarEvento(dispositivo, {
     tipo: 'audio',
     detalle: { mensaje: `Comunicación ${activo ? 'iniciada' : 'finalizada'} por ${usuario.nombre}`, activo },

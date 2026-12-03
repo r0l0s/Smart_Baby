@@ -30,6 +30,14 @@ const int SONIDO_FRECUENCIA_HZ = 16000; // muestras por segundo enviadas al DAC
 // Volumen digital de 0.0 a 1.0. El TDA2050 es muy potente: empieza bajo y sube con su perilla.
 const float SONIDO_VOLUMEN = 0.35f;
 
+// ---- Comunicación de audio (HU-CUN-10) ----
+const int AUDIO_FRECUENCIA_HZ = 8000; // muestras por segundo en ambos sentidos (PCM 8 bits)
+const int AUDIO_BLOQUE = 256;         // muestras por mensaje MQTT del micrófono (32 ms)
+const float VOZ_VOLUMEN = 0.8f;       // volumen de la voz del usuario en el parlante (0.0 a 1.0)
+const float MIC_GANANCIA = 12.0f;     // amplificación del micrófono (subir si se oye muy bajo)
+// Mientras llega voz de la plataforma, el micrófono se pausa (evita que el parlante se oiga de vuelta).
+const unsigned long MIC_PAUSA_AL_HABLAR_MS = 400;
+
 // ---- Red ----
 const unsigned long WIFI_ESPERA_MS = 15000; // tiempo para conectarse a una red antes de probar otra
 const unsigned long MQTT_REINTENTO_MS = 5000; // reintento de conexión al broker

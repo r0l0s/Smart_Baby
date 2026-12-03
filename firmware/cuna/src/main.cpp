@@ -5,7 +5,8 @@
 //  - Con el monitoreo activo, guarda cada movimiento del PIR con su hora en una cola.
 //  - Cuando el backend pide {accion:"solicitar_datos"}, envía temperatura, humedad y TODOS
 //    los movimientos de la cola, y la vacía (HU-CUN-02/03/06).
-//  - Obedece los comandos de luz (HU-CUN-08), sonido (HU-CUN-09) y audio.
+//  - Obedece los comandos de luz (HU-CUN-08), sonido (HU-CUN-09) y audio (HU-CUN-10:
+//    micrófono -> plataforma y voz de la plataforma -> parlante, ver comunicacion.cpp).
 //  - El botón BOOT de la placa cambia la luz a mano: apagada -> 1 -> 2 -> 3 -> apagada.
 #include <Arduino.h>
 #include <ArduinoJson.h>
@@ -16,6 +17,7 @@
 #include "sonidos.h"
 #include "red.h"
 #include "tiempo.h"
+#include "comunicacion.h"
 
 static bool monitoreo = false;
 static bool audioActivo = false;
@@ -126,7 +128,7 @@ static void alComando(const uint8_t *datos, unsigned int largo) {
   } else if (strcmp(accion, "audio") == 0) {
     audioActivo = cmd["activo"] == true;
     if (audioActivo && sonidosActual()) sonidosReproducir(nullptr); // audio y sonidos son excluyentes
-    Serial.printf("[audio] comunicación %s\n", audioActivo ? "INICIADA" : "FINALIZADA");
+    comunicacionActivar(audioActivo);
     publicarEstado();
   } else {
     Serial.printf("[mqtt] acción desconocida \"%s\": se ignora\n", accion);
@@ -180,12 +182,17 @@ void setup() {
   ambienteIniciar();
   movimientoIniciar();
   sonidosIniciar();
+  comunicacionIniciar();
   redIniciar(alComando, alConectar);
+  redAlRecibirAudio(comunicacionRecibir);
 }
 
 void loop() {
   redActualizar();
-  ambienteActualizar();
+  comunicacionActualizar();
+  // El DHT11 frena el programa ~25 ms al leerse: durante la llamada no se lee para no cortar el audio
+  // (se conserva la última lectura).
+  if (!comunicacionActiva()) ambienteActualizar();
   movimientoActualizar();
   actualizarBoton();
 }

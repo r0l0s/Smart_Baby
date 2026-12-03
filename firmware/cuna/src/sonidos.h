@@ -9,3 +9,5 @@ void sonidosIniciar();
 bool sonidosReproducir(const char *id);
 // id del sonido que suena, o nullptr si no suena ninguno.
 const char *sonidosActual();
+// Voz de la plataforma (HU-CUN-10): muestras PCM de 8 bits a 8000 Hz para reproducir por el parlante.
+void sonidosVozAgregar(const uint8_t *datos, unsigned int largo);

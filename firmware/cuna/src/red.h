@@ -11,3 +11,6 @@ void redActualizar();
 bool redConectada();
 // Publica en dispositivos/CODIGO/<subtopico>. Devuelve false si no hay conexión.
 bool redPublicar(const char *subtopico, const char *json, bool retenido);
+bool redPublicarBinario(const char *subtopico, const uint8_t *datos, unsigned int largo);
+// Audio que llega en dispositivos/CODIGO/audio/bajada (comunicación con el bebé).
+void redAlRecibirAudio(void (*alAudio)(const uint8_t *datos, unsigned int largo));

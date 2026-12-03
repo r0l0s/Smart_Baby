@@ -17,6 +17,11 @@ export async function iniciarBroker(puerto) {
     // client es null para mensajes internos, pero NO para el Last-Will
     // (aedes lo publica en nombre del cliente desconectado), así que se procesa igual.
     const partes = packet.topic.split('/');
+    // Audio del micrófono de la cuna (binario, no JSON): se reenvía tal cual al navegador.
+    if (partes[0] === 'dispositivos' && partes[2] === 'audio' && partes[3] === 'subida' && client) {
+      receptorAudio?.(partes[1], packet.payload);
+      return;
+    }
     if (partes[0] !== 'dispositivos' || partes.length !== 3) return;
     const [, codigo, tipoMensaje] = partes;
 
@@ -65,7 +70,8 @@ export async function iniciarBroker(puerto) {
   });
 
   await new Promise((resolve, reject) => {
-    const servidor = net.createServer(broker.handle);
+    // noDelay: cada mensaje sale de inmediato (necesario para el audio de la cuna, muchos mensajes pequeños).
+    const servidor = net.createServer({ noDelay: true }, broker.handle);
     servidor.once('error', reject);
     servidor.listen(puerto, '0.0.0.0', resolve);
   });
@@ -80,6 +86,20 @@ export function enviarComando(codigo, comando) {
     { topic: `dispositivos/${codigo}/comandos`, payload: Buffer.from(JSON.stringify(comando)), qos: 1, retain: false },
     () => {},
   );
+}
+
+// ---- Audio de la comunicación con el bebé (HU-CUN-10) ----
+let receptorAudio = null;
+
+/** Quién recibe el audio que publica la cuna: fn(codigo, Buffer). */
+export function registrarReceptorAudio(fn) {
+  receptorAudio = fn;
+}
+
+/** Envía audio (PCM 8 bits, 8000 Hz) a la cuna: dispositivos/{codigo}/audio/bajada */
+export function enviarAudio(codigo, audio) {
+  if (!broker) return;
+  broker.publish({ topic: `dispositivos/${codigo}/audio/bajada`, payload: audio, qos: 0, retain: false }, () => {});
 }
 
 // Funciones que esperan un cambio de estado: codigo → Set<función>
