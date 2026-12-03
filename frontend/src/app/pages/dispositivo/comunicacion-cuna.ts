@@ -55,6 +55,9 @@ import { CanalAudio } from '../../shared/canal-audio';
       </div>
     }
 
+    @if (avisoConexion()) {
+      <p class="aviso">{{ avisoConexion() }}</p>
+    }
     @if (error()) {
       <div class="alerta-error">{{ error() }}</div>
     }
@@ -69,7 +72,11 @@ import { CanalAudio } from '../../shared/canal-audio';
     .canal { margin: 0; font-weight: 600; }
     .medidor { height: 10px; background: #e6e9f0; border-radius: 5px; overflow: hidden; }
     .barra { height: 100%; background: #2e9d57; transition: width 0.1s; }
-    .hablar { width: 100%; padding: 18px; font-size: 1.05rem; user-select: none; -webkit-user-select: none; touch-action: none; }
+    .hablar {
+      width: 100%; padding: 18px; font-size: 1.05rem;
+      user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; touch-action: none;
+    }
+    .aviso { margin: 12px 0 0; color: #8a5a00; font-size: 0.9rem; }
     .hablar.presionado { background: #c0392b; }
     .alerta-error { margin: 12px 0 0; }
   `,
@@ -88,6 +95,7 @@ export class ComunicacionCuna {
   protected hablando = signal(false);
   protected nivel = signal(0);
   protected sonidoBloqueado = signal(false);
+  protected avisoConexion = signal(''); // "se perdió el audio, reintentando" (se borra solo al reconectar)
   private ctx: AudioContext | null = null;
   private canal: CanalAudio | null = null;
   private temporizador: ReturnType<typeof setInterval> | null = null;
@@ -139,7 +147,7 @@ export class ComunicacionCuna {
     this.canal = new CanalAudio(this.ctx!, url, (motivo) => {
       this.limpiarCanal();
       if (this.activa()) {
-        this.error.set(`Se perdió el audio: ${motivo}. Reintentando…`);
+        this.avisoConexion.set(`Se perdió el audio: ${motivo}. Reintentando…`);
         setTimeout(() => this.activa() && this.abrirCanal(id), 2000);
       }
     });
@@ -147,12 +155,13 @@ export class ComunicacionCuna {
     this.temporizador = setInterval(() => {
       this.conectado.set(!!this.canal?.conectado);
       this.nivel.set(this.canal?.nivel ?? 0);
-      if (this.canal?.conectado) this.error.set('');
+      if (this.canal?.conectado) this.avisoConexion.set('');
     }, 150);
   }
 
   private limpiarCanal() {
     if (this.temporizador) clearInterval(this.temporizador);
+    this.avisoConexion.set('');
     this.temporizador = null;
     this.canal = null;
     this.conectado.set(false);
@@ -171,6 +180,7 @@ export class ComunicacionCuna {
     evento?.preventDefault();
     try {
       this.hablando.set(activo);
+      if (activo) this.error.set('');
       await this.canal.hablar(activo);
       if (activo && !this.hablando()) await this.canal.hablar(false); // se soltó mientras pedía permiso
     } catch (e) {
