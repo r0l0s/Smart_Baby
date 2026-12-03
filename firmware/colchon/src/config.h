@@ -13,12 +13,13 @@ const int PIN_BUZZER = 25;    // buzzer, directo con resistencia de 220 Ω
 // ---- Báscula (HX711 + 4 celdas de una báscula de baño) ----
 // Cuántas "unidades del HX711" equivalen a 1 kg. Se mide con el comando "calibrar <kg>" del monitor
 // serie: el valor medido se guarda solo en la memoria del ESP32 (no hace falta volver a subir el código).
-// Este número es solo el valor inicial si nunca se calibró; se puede copiar aquí el que imprima "calibrar".
-const float FACTOR_CALIBRACION = 20000.0f;
+// Este número es solo el valor inicial si nunca se calibró: es el que midió el equipo el 03/12/2026.
+// Es negativo porque las celdas dan valores más bajos con más peso; el signo lo corrige.
+const float FACTOR_CALIBRACION = -305221.7f;
 
 // ---- Buzzer ----
 // true = buzzer PASIVO (necesita un tono), false = buzzer ACTIVO (suena con un nivel alto fijo).
-// Con el tono suenan los dos tipos, por eso es el valor inicial. Se cambia con "buzzer activo|pasivo".
+// El buzzer del colchón es PASIVO (confirmado con el comando "pitido"). Se cambia con "buzzer activo|pasivo".
 const bool BUZZER_PASIVO = true;
 const int BUZZER_TONO_HZ = 2700; // tono para el buzzer pasivo (2 a 4 kHz)
 const unsigned long ALARMA_PITIDO_MS = 500; // la alarma suena 0.5 s y calla 0.5 s
