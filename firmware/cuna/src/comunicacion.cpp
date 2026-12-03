@@ -20,6 +20,9 @@ static float promedio = -1; // nivel de reposo del micrófono (se resta para que
 
 static unsigned long enviados = 0, recibidos = 0, marcaInforme = 0;
 static volatile unsigned long tomadas = 0, perdidos = 0; // diagnóstico
+// Diagnóstico del micrófono: valores crudos (0 a 4095) desde el último informe.
+static volatile int crudoMin = 4095, crudoMax = 0;
+static unsigned long marcaDiagnostico = 0;
 
 // Se ejecuta 8000 veces por segundo: lee una muestra del micrófono.
 static void leerMicrofono(void *) {
@@ -27,6 +30,8 @@ static void leerMicrofono(void *) {
   if (millis() - ultimaVoz < MIC_PAUSA_AL_HABLAR_MS) return; // el usuario está hablando
   int crudo = analogRead(PIN_MICROFONO); // 0 a 4095
   tomadas++;
+  if (crudo < crudoMin) crudoMin = crudo;
+  if (crudo > crudoMax) crudoMax = crudo;
   if (promedio < 0) promedio = crudo;
   promedio += (crudo - promedio) * (1.0f / 512);
   float s = (crudo - promedio) / 2048.0f * MIC_GANANCIA;
@@ -78,6 +83,16 @@ void comunicacionActualizar() {
     if (!redPublicarBinario("audio/subida", bloques[bloqueEnviar], AUDIO_BLOQUE)) break; // sin conexión
     enviados += AUDIO_BLOQUE;
     bloqueEnviar = (bloqueEnviar + 1) % BLOQUES;
+  }
+  // Cada 300 ms: voltaje crudo del micrófono (para calibrar el módulo con tools/audio.mjs nivel).
+  // AO debe quedar a media escala (~1.65 V) en silencio y moverse al hablar.
+  if (millis() - marcaDiagnostico >= 300) {
+    marcaDiagnostico = millis();
+    char json[96];
+    snprintf(json, sizeof(json), "{\"reposo\":%d,\"min\":%d,\"max\":%d}", (int)promedio, crudoMin, crudoMax);
+    redPublicar("audio/diagnostico", json, false);
+    crudoMin = 4095;
+    crudoMax = 0;
   }
   // Informe cada 5 s: cuánto audio va y viene (lo ideal: ~8000 muestras/s enviadas).
   if (millis() - marcaInforme >= 5000) {

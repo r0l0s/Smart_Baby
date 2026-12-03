@@ -27,12 +27,18 @@ cliente.on('error', () => {
 cliente.on('connect', () => (modo === 'nivel' ? medirNivel() : enviarTono()));
 
 function medirNivel() {
-  cliente.subscribe(topico('audio/subida'));
+  cliente.subscribe([topico('audio/subida'), topico('audio/diagnostico')]);
   cliente.publish(topico('comandos'), JSON.stringify({ accion: 'audio', activo: true }), { qos: 1 });
   console.log(`Escuchando el micrófono de ${CODIGO}. Aplaude, habla cerca o gira la perilla del módulo.`);
-  console.log('128 = silencio. "pico" = la muestra más alejada de 128 (máximo 127).\n');
+  console.log('"pico" = qué tan fuerte llega el sonido (0 = nada, 127 = máximo).');
+  console.log('"AO" = voltaje en el pin GPIO35. En silencio debe quedar cerca de 1.6 V y moverse al hablar.\n');
   let muestras = 0, suma = 0, pico = 0;
-  cliente.on('message', (_t, datos) => {
+  let diag = null;
+  cliente.on('message', (t, datos) => {
+    if (t.endsWith('/diagnostico')) {
+      diag = JSON.parse(datos.toString());
+      return;
+    }
     for (const b of datos) {
       const v = b - 128;
       suma += v * v;
@@ -44,7 +50,15 @@ function medirNivel() {
     const rms = muestras ? Math.sqrt(suma / muestras) : 0;
     const barra = '█'.repeat(Math.round(Math.min(40, rms))).padEnd(40, '·');
     const estado = muestras === 0 ? 'SIN DATOS (¿cuna conectada?)' : pico >= 127 ? 'SATURADO' : '';
-    console.log(`${barra}  promedio ${rms.toFixed(1).padStart(5)}  pico ${String(pico).padStart(3)}  ${estado}`);
+    // Voltaje aproximado (el ADC del ESP32 llega a ~3.1 V con 4095).
+    const volt = (v) => ((v / 4095) * 3.1).toFixed(2);
+    let ao = '';
+    if (diag) {
+      ao = `AO ${volt(diag.reposo)} V (de ${volt(diag.min)} a ${volt(diag.max)} V)`;
+      if (diag.max <= 30) ao += '  <- PEGADO EN 0 V';
+      else if (diag.min >= 4060) ao += '  <- PEGADO EN 3.3 V';
+    }
+    console.log(`${barra}  promedio ${rms.toFixed(1).padStart(5)}  pico ${String(pico).padStart(3)}  ${ao}  ${estado}`);
     muestras = suma = pico = 0;
   }, 300);
   const salir = () => {
