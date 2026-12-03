@@ -35,6 +35,9 @@ const int AUDIO_FRECUENCIA_HZ = 8000; // muestras por segundo en ambos sentidos 
 const int AUDIO_BLOQUE = 256;         // muestras por mensaje MQTT del micrófono (32 ms)
 const float VOZ_VOLUMEN = 0.8f;       // volumen de la voz del usuario en el parlante (0.0 a 1.0)
 const float MIC_GANANCIA = 4.0f;      // amplificación del micrófono (subir si se oye muy bajo, bajar si distorsiona)
+// Filtro del micrófono: quita los sonidos más graves que esto (el zumbido eléctrico de 60 Hz).
+// La voz se entiende bien sin ellos (las llamadas telefónicas también los quitan).
+const float MIC_FILTRO_HZ = 200.0f;
 // Mientras llega voz de la plataforma, el micrófono se pausa (evita que el parlante se oiga de vuelta).
 const unsigned long MIC_PAUSA_AL_HABLAR_MS = 400;
 
