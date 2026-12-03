@@ -5,9 +5,10 @@ Plataforma web para monitorear dispositivos inteligentes para bebés: **cuna**, 
 
 Proyecto del curso *Principios de Modelado en Ingeniería* — Tecnológico de Costa Rica.
 
-> No hay hardware físico: los cinco dispositivos WiFi se **simulan** en `simulator/`, que se comunica con el
-> backend exactamente como lo haría el firmware de un ESP32 (MQTT + HTTP). Un **panel de control** permite
-> provocar escenarios (subir la temperatura, quitar al bebé del colchón, abrir la puerta…) durante la demostración.
+> Los dispositivos WiFi se **simulan** en `simulator/`, que se comunica con el backend exactamente como lo haría
+> el firmware de un ESP32 (MQTT + HTTP). Un **panel de control** permite provocar escenarios (subir la temperatura,
+> quitar al bebé del colchón, abrir la puerta…) durante la demostración.
+> La **cuna** también existe como hardware real: ver [Cuna real (ESP32)](#cuna-real-esp32).
 
 ---
 
@@ -19,9 +20,10 @@ Proyecto del curso *Principios de Modelado en Ingeniería* — Tecnológico de C
 4. [Ejecutar](#ejecutar)
 5. [Usar la aplicación](#usar-la-aplicación)
 6. [Panel del simulador](#panel-del-simulador)
-7. [Estructura del repositorio](#estructura-del-repositorio)
-8. [Problemas comunes](#problemas-comunes)
-9. [Estado del proyecto](#estado-del-proyecto)
+7. [Cuna real (ESP32)](#cuna-real-esp32)
+8. [Estructura del repositorio](#estructura-del-repositorio)
+9. [Problemas comunes](#problemas-comunes)
+10. [Estado del proyecto](#estado-del-proyecto)
 
 ---
 
@@ -148,6 +150,36 @@ y los cinco dispositivos simulados deben aparecer **en línea**.
 
 En Windows, si no carga, permite Node.js en el firewall: *Inicio → "Permitir una aplicación a través del Firewall
 de Windows" → Node.js JavaScript Runtime → marcar **Privada***.
+
+### Hablar con la cuna desde el teléfono (HTTPS)
+
+El navegador solo permite usar el micrófono en `http://localhost` o por **HTTPS**. Para la comunicación de
+audio desde el teléfono (HU-CUN-10):
+
+```bash
+npm run dev:https
+```
+
+En el teléfono abre `https://<IP-de-la-computadora>:4200` y acepta la advertencia del certificado (es
+autogenerado): *Mostrar detalles → visitar este sitio web*. Escuchar a la cuna funciona también sin HTTPS.
+
+---
+
+## Cuna real (ESP32)
+
+`firmware/cuna/` es el firmware de la cuna física (ESP32 + DHT11 + PIR + luz de noche + parlante y micrófono).
+Reemplaza a la cuna simulada y usa el código `cuna-real-01` (la simulada es `cuna-01`). Detalles de pines,
+comandos y protocolo en [`firmware/cuna/CLAUDE.md`](firmware/cuna/CLAUDE.md).
+
+1. Instala [PlatformIO](https://platformio.org/) (extensión de VS Code).
+2. Copia `firmware/cuna/src/secrets.example.h` como `secrets.h` y escribe las redes WiFi (2.4 GHz). Si la IP de la
+   computadora con el backend no se conoce, déjala vacía: la cuna **busca el backend sola** en la red.
+3. Desde `firmware/cuna`: `pio run -t upload` (el puerto se configura en `platformio.ini`).
+4. Con `npm run dev` corriendo, vincúlala en **Agregar dispositivo → Cuna → `cuna-real-01`**.
+
+Herramientas: `python tools/leer_serial.py COM4 10` (mensajes de la placa) y
+`node firmware/cuna/tools/audio.mjs nivel | tono` (revisar el micrófono y el audio). El botón **BOOT** de la placa
+cambia la luz a mano.
 
 ---
 
