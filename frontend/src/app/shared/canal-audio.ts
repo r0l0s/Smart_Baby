@@ -6,7 +6,7 @@
 // (desde el teléfono: npm run dev:https y abrir https://<IP-de-la-PC>:4200).
 
 export const FRECUENCIA = 8000;
-const VOLUMEN_ESCUCHA = 3; // el micrófono de la cuna es débil: se amplifica al reproducirlo
+const VOLUMEN_ESCUCHA = 1; // volumen del audio de la cuna en este dispositivo (1 = sin amplificar)
 
 // Safari (iPhone): sin esto, el audio web se silencia con el interruptor de silencio del teléfono.
 type SesionAudio = { type: string };
